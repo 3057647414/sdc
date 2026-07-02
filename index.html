@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>源者：废土突围</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:'Segoe UI',sans-serif}
+canvas{display:block}
+#hud{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10}
+#hud>*{pointer-events:auto}
+.hidden{display:none!important}
+.hud-top{position:absolute;top:16px;left:50%;transform:translateX(-50%);display:flex;gap:24px}
+.hud-stat{color:#fff;font-size:14px;background:rgba(0,0,0,0.6);padding:6px 14px;border-radius:4px;border:1px solid rgba(255,255,255,0.1)}
+.hud-stat span{color:#00f0ff}
+.hud-bottom{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:center}
+.hud-weapon{color:#fff;font-size:13px;background:rgba(0,0,0,0.7);padding:8px 16px;border-radius:4px;border:1px solid rgba(0,240,255,0.3);text-align:center;min-width:120px}
+.hud-weapon .name{color:#00f0ff}
+.hud-weapon .ammo{font-size:20px;color:#fff}
+.crosshair{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:24px;height:24px;pointer-events:none}
+.crosshair::before,.crosshair::after{content:'';position:absolute;background:rgba(255,255,255,0.7)}
+.crosshair::before{width:2px;height:100%;left:50%;transform:translateX(-50%)}
+.crosshair::after{width:100%;height:2px;top:50%;transform:translateY(-50%)}
+.crosshair .dot{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:4px;height:4px;border-radius:50%;background:#ff4444}
+.interact-hint{position:fixed;bottom:50%;left:50%;transform:translate(-50%,80px);color:#fff;font-size:14px;background:rgba(0,0,0,0.7);padding:8px 16px;border-radius:4px;border:1px solid #00f0ff;pointer-events:none}
+.extract-btn{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);padding:14px 48px;border:2px solid #4caf50;border-radius:8px;background:rgba(0,0,0,0.7);color:#4caf50;font-size:18px;cursor:pointer;z-index:30;letter-spacing:4px;animation:pulse 1.5s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(76,175,80,0.4)}70%{box-shadow:0 0 0 20px rgba(76,175,80,0)}100%{box-shadow:0 0 0 0 rgba(76,175,80,0)}}
+.extract-countdown{position:fixed;bottom:160px;left:50%;transform:translateX(-50%);color:#4caf50;font-size:36px;z-index:30}
+.raid-info{position:fixed;top:16px;left:16px;color:#aaa;font-size:12px;background:rgba(0,0,0,0.6);padding:8px 12px;border-radius:4px;z-index:20}
+.raid-info .time{color:#ff9800;font-size:16px}
+.raid-info .players{color:#00f0ff}
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.8);color:#fff;padding:10px 24px;border-radius:6px;border:1px solid rgba(0,240,255,0.3);font-size:14px;z-index:200;animation:fadeInOut 2s ease}
+@keyframes fadeInOut{0%{opacity:0;transform:translateX(-50%) translateY(-20px)}15%{opacity:1;transform:translateX(-50%) translateY(0)}85%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-20px)}}
+.damage-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,0,0,0.3)100%);pointer-events:none;z-index:5;animation:damageFlash .3s ease}
+@keyframes damageFlash{0%{opacity:1}100%{opacity:0}}
+.death-screen{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;color:#fff}
+.death-screen h1{color:#ff4444;font-size:48px;margin-bottom:16px}
+.death-screen p{color:#aaa;margin-bottom:8px}
+.death-screen button{margin-top:24px;padding:12px 32px;border:none;border-radius:4px;background:linear-gradient(135deg,#ff4444,#cc0000);color:#fff;font-size:16px;cursor:pointer}
+.mini-map{position:fixed;top:16px;right:16px;width:150px;height:150px;border:1px solid rgba(255,255,255,0.2);border-radius:4px;background:rgba(0,0,0,0.6);z-index:20;overflow:hidden}
+.stamina-bar{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);width:200px;height:6px;background:rgba(0,0,0,0.6);border-radius:3px;border:1px solid rgba(255,255,255,0.15);z-index:20}
+.stamina-bar #stamina-fill{height:100%;background:linear-gradient(90deg,#4488ff,#44aaff);border-radius:3px;transition:width 0.1s}
+#inv-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:420px;max-height:500px;background:rgba(10,10,20,0.92);border:1px solid rgba(0,240,255,0.3);border-radius:8px;padding:16px;z-index:100;color:#fff;pointer-events:auto;display:none}
+#inv-panel .title{font-size:16px;color:#00f0ff;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:8px}
+#inv-panel .close-btn{float:right;cursor:pointer;color:#aaa;font-size:18px}
+#inv-panel .close-btn:hover{color:#fff}
+#inv-panel .inv-value{text-align:right;font-size:13px;color:#ff9800;margin-bottom:8px}
+#inv-panel .inv-list{max-height:360px;overflow-y:auto}
+#inv-panel .inv-item{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.05);font-size:13px}
+#inv-panel .inv-item .name{flex:1}
+#inv-panel .inv-item .qty{color:#aaa;margin:0 12px}
+#inv-panel .inv-item .use-btn{padding:2px 10px;border:1px solid rgba(0,240,255,0.3);border-radius:3px;background:transparent;color:#00f0ff;font-size:11px;cursor:pointer}
+#inv-panel .inv-item .use-btn:hover{background:rgba(0,240,255,0.15)}
+#loot-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:650px;max-height:460px;background:rgba(10,10,20,0.92);border:1px solid rgba(0,240,255,0.3);border-radius:8px;padding:16px;z-index:100;color:#fff;pointer-events:auto;display:none}
+#loot-panel .loot-title{font-size:15px;color:#00f0ff;margin-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:6px}
+#loot-panel .loot-close{float:right;cursor:pointer;color:#aaa;font-size:16px}
+#loot-panel .loot-close:hover{color:#fff}
+#loot-panel .loot-cols{display:flex;gap:12px}
+#loot-panel .loot-col{flex:1;max-height:350px;overflow-y:auto}
+#loot-panel .loot-col-title{font-size:12px;color:#888;margin-bottom:6px}
+#loot-panel .loot-item{display:flex;align-items:center;justify-content:space-between;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12px}
+#loot-panel .loot-item .rarity-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.rarity-1{background:#aaa}.rarity-2{background:#4caf50}.rarity-3{background:#2196f3}.rarity-4{background:#9c27b0}.rarity-5{background:#ff9800}
+#loot-panel .take-btn{padding:2px 8px;border:1px solid rgba(76,175,80,0.4);border-radius:3px;background:transparent;color:#4caf50;font-size:11px;cursor:pointer;min-width:40px}
+#loot-panel .take-btn:hover{background:rgba(76,175,80,0.15)}
+#loot-panel .loot-center{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 4px}
+.extract-stats{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.9);border:1px solid #4caf50;border-radius:8px;padding:24px 40px;z-index:150;color:#fff;text-align:center;display:none}
+.extract-stats h2{color:#4caf50;font-size:24px;margin-bottom:16px}
+.extract-stats .stat-row{display:flex;justify-content:space-between;gap:40px;padding:6px 0;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.05)}
+.extract-stats .stat-row .label{color:#aaa}
+.extract-stats .stat-row .value{color:#fff}
+.extract-stats button{margin-top:16px;padding:8px 24px;border:none;border-radius:4px;background:linear-gradient(135deg,#4caf50,#388e3c);color:#fff;font-size:14px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="crosshair"><div class="dot"></div></div>
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-stat">❤️ <span id="hp">100</span></div>
+    <div class="hud-stat">🛡️ <span id="armor">0</span></div>
+    <div class="hud-stat">💀 <span id="kills">0</span></div>
+  </div>
+  <div class="raid-info">
+    <div>⏱ <span class="time" id="raid-time">30:00</span></div>
+    <div>👤 在线: <span class="players" id="raid-players">1</span></div>
+    <div>📍 <span id="raid-zone">低爆区</span></div>
+  </div>
+  <div class="hud-bottom">
+    <div class="hud-weapon">
+      <div class="name" id="weapon-name">突击步枪</div>
+      <div class="ammo"><span id="weapon-ammo">30</span> / <span id="weapon-reserve">120</span></div>
+    </div>
+  </div>
+  <div id="interact-hint" class="interact-hint hidden">按 <b>E</b> 搜刮</div>
+  <div id="extract-btn" class="extract-btn hidden">撤离 (E)</div>
+  <div id="extract-countdown" class="extract-countdown hidden">10</div>
+  <div class="mini-map"><canvas id="minimap" width="150" height="150"></canvas></div>
+  <div class="stamina-bar"><div id="stamina-fill" style="width:100%"></div></div>
+  <div id="inv-panel">
+    <div class="title">背包 <span class="close-btn" onclick="window.__closeInvPanel()">✕</span></div>
+    <div class="inv-value">装备总价值: <span id="inv-value">0</span></div>
+    <div class="inv-list" id="inv-list"></div>
+  </div>
+  <div id="loot-panel">
+    <div class="loot-title">搜刮 <span class="loot-close" onclick="window.__closeLootPanel()">✕</span></div>
+    <div class="loot-cols">
+      <div class="loot-col"><div class="loot-col-title">📦 容器物品</div><div id="loot-container-list"></div></div>
+      <div class="loot-col" style="flex:0 0 30px"><div class="loot-col-title"> </div><div id="loot-action-col"></div></div>
+      <div class="loot-col"><div class="loot-col-title">🎒 背包</div><div id="loot-inv-list"></div></div>
+    </div>
+  </div>
+  <div id="extract-stats" class="extract-stats"></div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+// ======== 常量 ========
+const DEG = Math.PI / 180;
+const PI = Math.PI;
+const GRAVITY = -20;
+const JUMP_SPEED = 8;
+const MOVE_SPEED = 8;
+const SPRINT_SPEED = 14;
+const WALL_H = 2.75;
+const WALL_T = 0.15;
+const PLAYER_RADIUS = 0.3;
+const PLAYER_HEIGHT = 1.6;
+
+// ======== 场景 ========
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1a3e);
+scene.fog = new THREE.Fog(0x1a1a3e, 200, 400);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+
+// ======== 光照 ========
+// 环境光（全局亮度）
+scene.add(new THREE.AmbientLight(0x444466, 1.2));
+
+// 半球光（天空+地面颜色）
+scene.add(new THREE.HemisphereLight(0x6699ff, 0x44aa44, 0.8));
+
+// 主太阳光
+const sun = new THREE.DirectionalLight(0xffeedd, 2.5);
+sun.position.set(60, 80, 40);
+sun.castShadow = true; sun.shadow.mapSize.width = 4096; sun.shadow.mapSize.height = 4096;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 300;
+sun.shadow.camera.left = -100; sun.shadow.camera.right = 100;
+sun.shadow.camera.top = 100; sun.shadow.camera.bottom = -100;
+scene.add(sun);
+
+// 补光（从背面）
+const fill = new THREE.DirectionalLight(0x8888ff, 0.6);
+fill.position.set(-40, 30, -60);
+scene.add(fill);
+
+// 室内灯光组
+const interiorGroup = new THREE.Group();
+scene.add(interiorGroup);
+
+
+// ======== 地形 ========
+const groundGeo = new THREE.PlaneGeometry(400, 400, 80, 80);
+const pos = groundGeo.attributes.position;
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i);
+  let h = Math.sin(x*0.03)*0.8 + Math.cos(z*0.04)*0.6 + Math.sin((x+z)*0.02)*0.4;
+  if (Math.abs(x) < 30 && Math.abs(z) < 30) h = 0;
+  pos.setY(i, h);
+}
+groundGeo.computeVertexNormals();
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x4a7a4a, roughness: 0.95, metalness: 0, flatShading: true }));
+ground.rotation.x = -PI/2; ground.receiveShadow = true;
+scene.add(ground);
+
+// 网格
+const grid = new THREE.GridHelper(400, 40, 0x224422, 0x112211);
+grid.position.y = 0.05; scene.add(grid);
+
+// ======== 碰撞系统 ========
+const colliders = [];
+function addCol(minX, maxX, minZ, maxZ, minY, maxY) {
+  colliders.push({ minX, maxX, minZ, maxZ, minY, maxY });
+}
+
+// ======== 建造辅助 ========
+const matCache = {};
+function getMat(color, opts) {
+  const k = color+'_'+(opts?.roughness||0.8)+'_'+(opts?.metalness||0);
+  if (!matCache[k]) matCache[k] = new THREE.MeshStandardMaterial({ color, roughness: opts?.roughness||0.8, metalness: opts?.metalness||0.1 });
+  return matCache[k];
+}
+
+function createWall(w, h, d, color, x, y, z, ry, noCol) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), getMat(color));
+  m.position.set(x, y, z); m.rotation.y = ry || 0;
+  m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  if (!noCol) {
+    const halfW = w/2, halfD = d/2;
+    const rx = ry || 0;
+    let minX, maxX, minZ, maxZ;
+    if (rx === 0 || rx === PI) {
+      minX = x - halfW; maxX = x + halfW;
+      minZ = z - halfD; maxZ = z + halfD;
+    } else {
+      minX = x - halfD; maxX = x + halfD;
+      minZ = z - halfW; maxZ = z + halfW;
+    }
+    addCol(minX, maxX, minZ, maxZ, y - h/2, y + h/2);
+  }
+  return m;
+}
+
+function createFloor(w, d, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), getMat(color, {roughness:0.9, metalness:0}));
+  m.position.set(x, y, z); m.receiveShadow = true; m.castShadow = true; scene.add(m);
+}
+
+// 室内灯光辅助
+function addInteriorLight(x, y, z, color, intensity, dist) {
+  const pl = new THREE.PointLight(color || 0xffdd88, intensity || 1.5, dist || 20);
+  pl.position.set(x, y || 2.5, z);
+  scene.add(pl);
+  // 可见光晕
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.08, 6, 6),
+    new THREE.MeshBasicMaterial({ color: color || 0xffdd88 })
+  );
+  glow.position.copy(pl.position);
+  scene.add(glow);
+}
+
+// ======== 建造仓库A ========
+function buildWarehouseA() {
+  const bx = -15, bz = -15;
+  const wallC = 0x8a7a6a, floorC = 0x6a5a4a;
+  const ds = (12 - 1.5) / 2;
+  // 一楼外墙
+  createWall(ds, 2.75, WALL_T, wallC, bx - ds/2, 1.375, bz + 8);
+  createWall(ds, 2.75, WALL_T, wallC, bx + ds/2, 1.375, bz + 8);
+  createWall(12, 2.75, WALL_T, wallC, bx, 1.375, bz - 8);
+  createWall(WALL_T, 2.75, 16, wallC, bx - 6, 1.375, bz);
+  createWall(WALL_T, 2.75, 16, wallC, bx + 6, 1.375, bz);
+  // 内墙（分隔房间）
+  createWall(10, 2.75, WALL_T, wallC, bx, 1.375, bz + 1);
+  createWall(WALL_T, 2.75, 8, wallC, bx + 3, 1.375, bz - 3, PI/2);
+  // 门过梁
+  createWall(1.5, 0.55, WALL_T, wallC, bx, 2.2+0.275, bz + 8);
+  // 二楼
+  const y2 = 2.75 + 1.375;
+  createWall(ds, 2.75, WALL_T, wallC, bx - ds/2, y2, bz + 8);
+  createWall(ds, 2.75, WALL_T, wallC, bx + ds/2, y2, bz + 8);
+  createWall(12, 2.75, WALL_T, wallC, bx, y2, bz - 8);
+  createWall(WALL_T, 2.75, 16, wallC, bx - 6, y2, bz);
+  createWall(WALL_T, 2.75, 16, wallC, bx + 6, y2, bz);
+  createWall(1.5, 0.55, WALL_T, wallC, bx, 2.75+2.2+0.275, bz + 8);
+  // 楼板
+  createFloor(12, 16, floorC, bx, 2.75, bz);
+  createFloor(12, 16, floorC, bx, 0.06, bz);
+  // 屋顶
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(12.4, 0.1, 16.4), getMat(0x6d4c2a, {roughness:0.9, metalness:0}));
+  roof.position.set(bx, 5.5, bz); roof.castShadow = true; scene.add(roof);
+  // 室内灯
+  addInteriorLight(bx, 2.5, bz, 0xffaa44, 2);
+  addInteriorLight(bx, 5, bz, 0xffaa44, 1.5);
+}
+
+// ======== 建造小仓库 ========
+function buildSmallWarehouse(x, z, ry) {
+  const wallC = 0x8a7a6a, floorC = 0x6a5a4a;
+  const ds = (8 - 1.2) / 2;
+  createWall(ds, 2.5, WALL_T, wallC, x - ds/2, 1.25, z, ry);
+  createWall(ds, 2.5, WALL_T, wallC, x + ds/2, 1.25, z, ry);
+  createWall(8, 2.5, WALL_T, wallC, x, 1.25, z, ry + PI/2);
+  createWall(WALL_T, 2.5, 6, wallC, x - 4, 1.25, z, ry);
+  createWall(WALL_T, 2.5, 6, wallC, x + 4, 1.25, z, ry);
+  createWall(1.2, 0.5, WALL_T, wallC, x, 2.25, z, ry);
+  createFloor(8, 6, floorC, x, 0.06, z);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.1, 6.4), getMat(0x6d4c2a, {roughness:0.9, metalness:0}));
+  roof.position.set(x, 2.55, z); roof.castShadow = true; scene.add(roof);
+  addInteriorLight(x, 2, z, 0xffaa44, 1.5);
+}
+
+// ======== 建造公寓 ========
+function buildApartment() {
+  const x = 15, z = 15;
+  const wallC = 0x7a7a8a, floorC = 0x5a5a5a;
+  // 四层楼
+  for (let f = 0; f < 4; f++) {
+    const yBase = f * 3;
+    const wy = yBase + 1.375;
+    // 四面外墙
+    createWall(14, 2.75, WALL_T, wallC, x, wy, z - 7);
+    createWall(14, 2.75, WALL_T, wallC, x, wy, z + 7);
+    createWall(WALL_T, 2.75, 14, wallC, x - 7, wy, z);
+    createWall(WALL_T, 2.75, 14, wallC, x + 7, wy, z);
+    // 内墙十字
+    createWall(14, 2.75, WALL_T, wallC, x, wy, z, PI/2);
+    createWall(WALL_T, 2.75, 14, wallC, x, wy, z, 0);
+    // 小房间（左上角 4个房间）
+    createWall(6, 2.75, WALL_T, wallC, x - 3.5, wy, z - 3.5, PI/2);
+    createWall(WALL_T, 2.75, 6, wallC, x - 3.5, wy, z - 3.5, 0);
+    createWall(6, 2.75, WALL_T, wallC, x + 3.5, wy, z - 3.5, PI/2);
+    createWall(WALL_T, 2.75, 6, wallC, x + 3.5, wy, z - 3.5, 0);
+    createWall(6, 2.75, WALL_T, wallC, x - 3.5, wy, z + 3.5, PI/2);
+    createWall(WALL_T, 2.75, 6, wallC, x - 3.5, wy, z + 3.5, 0);
+    createWall(6, 2.75, WALL_T, wallC, x + 3.5, wy, z + 3.5, PI/2);
+    createWall(WALL_T, 2.75, 6, wallC, x + 3.5, wy, z + 3.5, 0);
+  // 楼板
+    if (f < 3) createFloor(14, 14, floorC, x, yBase + 3, z);
+    // 每层加灯
+    addInteriorLight(x - 3.5, yBase + 2, z - 3.5, 0xffdd88, 1.2);
+    addInteriorLight(x + 3.5, yBase + 2, z - 3.5, 0xffdd88, 1.2);
+    addInteriorLight(x - 3.5, yBase + 2, z + 3.5, 0xffdd88, 1.2);
+    addInteriorLight(x + 3.5, yBase + 2, z + 3.5, 0xffdd88, 1.2);
+  }
+  createFloor(14, 14, floorC, x, 0.06, z);
+  // 屋顶
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(14.4, 0.1, 14.4), getMat(0x5a5a5a, {roughness:0.9, metalness:0}));
+  roof.position.set(x, 12, z); roof.castShadow = true; scene.add(roof);
+}
+
+// ======== 建造工厂 ========
+function buildFactory() {
+  const x = -35, z = 18;
+  const wallC = 0x6a6a7a, floorC = 0x5a5a5a;
+  createWall(20, 4, WALL_T, wallC, x, 2, z - 10);
+  createWall(20, 4, WALL_T, wallC, x, 2, z + 10);
+  createWall(WALL_T, 4, 20, wallC, x - 10, 2, z);
+  createWall(WALL_T, 4, 20, wallC, x + 10, 2, z);
+  // 门
+  const ds = (20 - 2) / 2;
+  createWall(ds, 4, WALL_T, wallC, x - ds/2, 2, z + 10);
+  createWall(ds, 4, WALL_T, wallC, x + ds/2, 2, z + 10);
+  createWall(2, 0.5, WALL_T, wallC, x, 3.75, z + 10);
+  // 内部柱子
+  for (let i = -6; i <= 6; i += 6) {
+    for (let j = -6; j <= 6; j += 6) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4, 0.4), getMat(0x555566));
+      p.position.set(x + i, 2, z + j); p.castShadow = true; scene.add(p);
+      addCol(x + i - 0.2, x + i + 0.2, z + j - 0.2, z + j + 0.2, 0, 4);
+    }
+  }
+  createFloor(20, 20, floorC, x, 0.06, z);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(20.4, 0.15, 20.4), getMat(0x555566, {roughness:0.9, metalness:0}));
+  roof.position.set(x, 4.08, z); roof.castShadow = true; scene.add(roof);
+  addInteriorLight(x, 3, z, 0xffdd88, 2.5);
+  return {x, z};
+}
+
+// ======== 建造平房 ========
+function buildBungalow(x, z, ry) {
+  const wallC = 0x8a7a6a, floorC = 0x6a5a4a;
+  const ds = (6 - 1) / 2;
+  createWall(ds, 2.5, WALL_T, wallC, x - ds/2, 1.25, z, ry);
+  createWall(ds, 2.5, WALL_T, wallC, x + ds/2, 1.25, z, ry);
+  createWall(6, 2.5, WALL_T, wallC, x, 1.25, z, ry + PI/2);
+  createWall(WALL_T, 2.5, 5, wallC, x - 3, 1.25, z, ry);
+  createWall(WALL_T, 2.5, 5, wallC, x + 3, 1.25, z, ry);
+  createWall(1, 0.3, WALL_T, wallC, x, 2.35, z, ry);
+  createFloor(6, 5, floorC, x, 0.06, z);
+  createFloor(6, 5, floorC, x, 2.5, z);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.1, 5.4), getMat(0x6d4c2a, {roughness:0.9, metalness:0}));
+  roof.position.set(x, 2.55, z); roof.castShadow = true; scene.add(roof);
+  addInteriorLight(x, 2, z, 0xffaa44, 1);
+}
+
+// ======== 建造瞭望塔 ========
+function buildWatchtower(x, z, ry) {
+  const wallC = 0x6a5a4a;
+  // 四根柱子
+  for (let i = -1.5; i <= 1.5; i += 3) {
+    for (let j = -1.5; j <= 1.5; j += 3) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.2, 5, 0.2), getMat(wallC));
+      p.position.set(x + i, 2.5, z + j); p.castShadow = true; scene.add(p);
+      addCol(x + i - 0.1, x + i + 0.1, z + j - 0.1, z + j + 0.1, 0, 5);
+    }
+  }
+  // 围栏
+  createWall(WALL_T, 0.8, 3, wallC, x - 1.5, 3.6, z, ry);
+  createWall(WALL_T, 0.8, 3, wallC, x + 1.5, 3.6, z, ry);
+  createWall(3, 0.8, WALL_T, wallC, x, 3.6, z - 1.5, ry);
+  createWall(3, 0.8, WALL_T, wallC, x, 3.6, z + 1.5, ry);
+  // 顶部平台
+  createFloor(3.2, 3.2, 0x5a4a3a, x, 3.2, z);
+}
+
+// ======== 掩体 ========
+function buildCover() {
+  const coverMat = getMat(0x6a6a6a);
+  const positions = [
+    [-8, -8], [8, -8], [-8, 8], [8, 8],
+    [-25, -25], [25, -25], [-25, 25],
+    [0, -20], [20, 0], [0, 20], [-20, 0],
+    [-12, -30], [12, -30], [-30, -12], [30, 12],
+    [45, 0], [-45, 0], [0, 45], [0, -45],
+  ];
+  positions.forEach(([px, pz]) => {
+    const w = 1.2 + Math.random()*0.8;
+    const h = 1 + Math.random()*0.6;
+    const d = 0.3 + Math.random()*0.3;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), coverMat);
+    m.position.set(px + (Math.random()-0.5)*2, h/2, pz + (Math.random()-0.5)*2);
+    m.rotation.y = Math.random() * PI;
+    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    addCol(m.position.x - w/2, m.position.x + w/2, m.position.z - d/2, m.position.z + d/2, 0, h);
+  });
+}
+
+// ======== 路灯 ========
+function buildLamp(x, z) {
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 4, 0.08), getMat(0x333333, {roughness:0.5, metalness:0.5}));
+  pole.position.set(x, 2, z); pole.castShadow = true; scene.add(pole);
+  const light = new THREE.PointLight(0xffdd88, 2, 20);
+  light.position.set(x, 3.8, z); scene.add(light);
+  // 发光球
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), new THREE.MeshBasicMaterial({color:0xffdd88}));
+  bulb.position.set(x, 3.8, z); scene.add(bulb);
+}
+
+// ======== 建造所有建筑 ========
+buildWarehouseA();
+buildSmallWarehouse(-36, 34, 0);
+buildSmallWarehouse(38, 36, PI/2);
+buildApartment();
+buildFactory();
+buildBungalow(-34, -34, 0);
+buildBungalow(36, -32, PI/2);
+buildWatchtower(-46, 8, 0);
+buildWatchtower(6, -48, PI/4);
+buildCover();
+
+// 路灯
+const lampPositions = [
+  [-25,-25],[25,-25],[-25,25],[25,25],[-35,0],[35,0],[0,-35],[0,35],
+  [-15,-7],[-15,-23],[-7,-15],[-23,-15],  // 仓库周围
+  [8,8],[22,8],[8,22],[22,22],              // 公寓周围
+  [-35,28],[-35,8],[-25,18],               // 工厂周围
+  [-34,-26],[-26,-34],                     // 平房周围
+  [36,-24],[28,-32],                       // 另一平房
+  [-36,42],[-44,34],                       // 小仓库
+  [38,44],[46,36],                          // 另一小仓库
+  [-46,16],[-54,8],                         // 瞭望塔
+  [6,-40],[14,-48],                         // 另一瞭望塔
+  [0,0],                                    // 中心
+  [10,-10],[-10,10],                        // 中间区域
+  [45,8],[45,-8],[-45,8],[-45,-8],          // 撤离点附近
+  [8,45],[-8,45],
+];
+lampPositions.forEach(([x,z]) => buildLamp(x,z));
+
+// ======== 环境 ========
+// 星星
+const stars = new THREE.Points(
+  new THREE.BufferGeometry().setFromPoints(Array.from({length:2000},()=>new THREE.Vector3((Math.random()-0.5)*600, 50+Math.random()*100, (Math.random()-0.5)*600))),
+  new THREE.PointsMaterial({color:0xffffff, size:0.5})
+);
+scene.add(stars);
+
+// ======== 碰撞盒可视化 ========
+const debugCol = false;
+if (debugCol) {
+  colliders.forEach(c => {
+    const g = new THREE.EdgesGeometry(new THREE.BoxGeometry(c.maxX-c.minX, c.maxY-c.minY, c.maxZ-c.minZ));
+    const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:0x00ff00, transparent:true, opacity:0.2}));
+    l.position.set((c.minX+c.maxX)/2, (c.minY+c.maxY)/2, (c.minZ+c.maxZ)/2);
+    scene.add(l);
+  });
+}
+
+// ======== 玩家 ========
+const player = {
+  pos: new THREE.Vector3(0, 1, 0),
+  vel: new THREE.Vector3(0, 0, 0),
+  yaw: 0, pitch: 0,
+  grounded: false,
+  hp: 100, maxHp: 100, armor: 0,
+  kills: 0,
+  isAlive: true,
+  isSprinting: false,
+};
+player.pos.set(0, 1, 10);
+
+// ======== 碰撞检测 ========
+function checkCollision(pos, radius) {
+  const foot = pos.y - 0.1, head = pos.y + PLAYER_HEIGHT;
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (head < c.minY || foot > c.maxY) continue;
+    if (pos.x + radius > c.minX && pos.x - radius < c.maxX && pos.z + radius > c.minZ && pos.z - radius < c.maxZ) return c;
+  }
+  return null;
+}
+function resolveCollision(pos, radius) {
+  const col = checkCollision(pos, radius);
+  if (!col) return false;
+  if (pos.y >= col.maxY) return false;
+  if (pos.y + PLAYER_HEIGHT < col.minY) return false;
+  const oL = pos.x + radius - col.minX, oR = col.maxX - (pos.x - radius);
+  const oF = pos.z + radius - col.minZ, oB = col.maxZ - (pos.z - radius);
+  if (Math.min(oL, oR) < Math.min(oF, oB))
+    pos.x += oL < oR ? -(oL + 0.01) : (oR + 0.01);
+  else
+    pos.z += oF < oB ? -(oF + 0.01) : (oB + 0.01);
+  return true;
+}
+
+// ======== 输入 ========
+const keys = {}; let isLocked = false;
+document.addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+renderer.domElement.addEventListener('click', () => renderer.domElement.requestPointerLock());
+document.addEventListener('pointerlockchange', () => { isLocked = document.pointerLockElement === renderer.domElement; });
+document.addEventListener('mousemove', e => { if (!isLocked) return; player.yaw -= e.movementX * 0.002; player.pitch -= e.movementY * 0.002; player.pitch = Math.max(-PI/2.2, Math.min(PI/2.2, player.pitch)); });
+
+// ======== 武器系统 ========
+const weapons = [
+  { name: '突击步枪', damage: 15, ammo: 30, reserve: 120, fireRate: 0.1, reloadTime: 2.0, type: 'rifle' },
+  { name: '手枪', damage: 10, ammo: 15, reserve: 60, fireRate: 0.2, reloadTime: 1.2, type: 'pistol' },
+  { name: '霰弹枪', damage: 25, ammo: 8, reserve: 40, fireRate: 0.5, reloadTime: 2.5, type: 'shotgun' },
+];
+let currentWeaponIdx = 0;
+let currentAmmo = weapons[0].ammo;
+let currentReserve = weapons[0].reserve;
+let fireTimer = 0;
+let reloading = false;
+let reloadTimer = 0;
+let autoFire = false;
+
+// ======== 第一人称枪械模型 ========
+const gunGroup = new THREE.Group();
+function buildGunModel(type) {
+  while (gunGroup.children.length) gunGroup.remove(gunGroup.children[0]);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x444455, roughness: 0.4, metalness: 0.7 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x222233, roughness: 0.6, metalness: 0.3 });
+  const barrelMat = new THREE.MeshStandardMaterial({ color: 0x333344, roughness: 0.3, metalness: 0.8 });
+  if (type === 'pistol') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.15), mat);
+    body.position.set(0.12, -0.08, -0.25);
+    gunGroup.add(body);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.08), barrelMat);
+    barrel.position.set(0.12, -0.08, -0.33);
+    gunGroup.add(barrel);
+  } else if (type === 'shotgun') {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.22), mat);
+    body.position.set(0.15, -0.09, -0.28);
+    gunGroup.add(body);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.03, 0.14), barrelMat);
+    barrel.position.set(0.15, -0.09, -0.36);
+    gunGroup.add(barrel);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.04), darkMat);
+    grip.position.set(0.15, -0.13, -0.20);
+    gunGroup.add(grip);
+  } else {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.25), mat);
+    body.position.set(0.14, -0.08, -0.30);
+    gunGroup.add(body);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.12), barrelMat);
+    barrel.position.set(0.14, -0.08, -0.38);
+    gunGroup.add(barrel);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.07, 0.03), darkMat);
+    grip.position.set(0.14, -0.13, -0.22);
+    gunGroup.add(grip);
+    const mag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.05), darkMat);
+    mag.position.set(0.14, -0.13, -0.30);
+    gunGroup.add(mag);
+  }
+}
+buildGunModel('rifle');
+gunGroup.position.set(0, -0.2, -0.5);
+camera.add(gunGroup);
+
+// 枪口闪光（附着在枪模型上）
+const muzzleFlashGun = new THREE.Mesh(
+  new THREE.SphereGeometry(0.03, 4, 4),
+  new THREE.MeshBasicMaterial({ color: 0xffff88 })
+);
+muzzleFlashGun.position.set(0.14, -0.08, -0.45);
+muzzleFlashGun.visible = false;
+gunGroup.add(muzzleFlashGun);
+
+// ======== 背包系统 ========
+const playerInventory = [];
+
+function addToInventory(item) {
+  const existing = playerInventory.find(i => i.name === item.name);
+  if (existing) {
+    existing.qty = (existing.qty || 1) + (item.qty || 1);
+  } else {
+    playerInventory.push({ ...item, qty: item.qty || 1 });
+  }
+  updateHUD();
+}
+
+function removeFromInventory(name, qty) {
+  const idx = playerInventory.findIndex(i => i.name === name);
+  if (idx === -1) return false;
+  const item = playerInventory[idx];
+  if (qty >= item.qty) {
+    playerInventory.splice(idx, 1);
+  } else {
+    item.qty -= qty;
+  }
+  updateHUD();
+  return true;
+}
+
+function getInventoryValue() {
+  const rarityValue = { 1: 100, 2: 250, 3: 500, 4: 1000, 5: 2500 };
+  return playerInventory.reduce((sum, item) => sum + (rarityValue[item.rarity] || 100) * item.qty, 0);
+}
+
+// ======== 体力系统 ========
+let stamina = 100;
+const maxStamina = 100;
+
+function updateStamina(dt) {
+  if (player.isSprinting && stamina > 0) {
+    stamina = Math.max(0, stamina - 20 * dt);
+    if (stamina <= 0) player.isSprinting = false;
+  } else if (!player.isSprinting) {
+    stamina = Math.min(maxStamina, stamina + 15 * dt);
+  }
+  document.getElementById('stamina-fill').style.width = (stamina / maxStamina * 100) + '%';
+}
+
+// ======== 射击 ========
+function shoot() {
+  if (reloading || !player.isAlive) return [];
+  const w = weapons[currentWeaponIdx];
+  if (currentAmmo <= 0) { reloadWeapon(); return []; }
+  if (fireTimer > 0) return [];
+
+  currentAmmo--;
+  fireTimer = w.fireRate;
+  showMuzzleFlash();
+
+  const hits = [];
+  const raycaster = new THREE.Raycaster();
+  const dir = new THREE.Vector3(-Math.sin(player.yaw), Math.sin(player.pitch), -Math.cos(player.yaw)).normalize();
+  raycaster.set(camera.position, dir);
+
+  const enemyMeshes = enemies.filter(e => e.isAlive).map(e => e.mesh);
+  const intersects = raycaster.intersectObjects(enemyMeshes);
+  if (intersects.length > 0) {
+    for (const hit of intersects) {
+      for (const e of enemies) {
+        if (e.isAlive && hit.object === e.mesh) {
+          e.hp -= w.damage;
+          e.hitFlash();
+          if (e.hp <= 0) {
+            e.isAlive = false;
+            player.kills++;
+            updateHUD();
+          }
+          hits.push(hit);
+          break;
+        }
+      }
+      break;
+    }
+  }
+
+  const allMeshes = scene.children.filter(c => c.isMesh && c.userData && c.userData.isEnemy);
+  for (const hit of raycaster.intersectObjects(allMeshes)) {
+    for (const e of enemies) {
+      if (e.isAlive && (hit.object === e.mesh || e.mesh.children.includes(hit.object))) {
+        break;
+      }
+    }
+  }
+
+  updateHUD();
+  return hits;
+}
+
+function reloadWeapon() {
+  const w = weapons[currentWeaponIdx];
+  if (reloading || currentAmmo === w.ammo || currentReserve <= 0) return;
+  reloading = true;
+  reloadTimer = w.reloadTime;
+}
+
+function showMuzzleFlash() {
+  muzzleFlashGun.visible = true;
+  setTimeout(() => { muzzleFlashGun.visible = false; }, 50);
+}
+
+// ======== 敌人系统 ========
+const enemies = [];
+const ENEMY_SPEED = 3;
+
+function spawnEnemy(x, z) {
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.8, 0.4),
+    new THREE.MeshStandardMaterial({ color: 0xcc3333, roughness: 0.7, metalness: 0.2 })
+  );
+  body.position.set(0, 0.4, 0);
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 8, 8),
+    new THREE.MeshStandardMaterial({ color: 0xdd4444, roughness: 0.5, emissive: 0x440000, emissiveIntensity: 0.1 })
+  );
+  head.position.set(0, 0.9, 0);
+  const group = new THREE.Group();
+  group.add(body); group.add(head);
+  group.position.set(x, 0, z);
+  const angle = Math.random() * PI * 2;
+  group.rotation.y = angle;
+  group.castShadow = true;
+  scene.add(group);
+
+  const enemy = {
+    mesh: group,
+    hp: 30, maxHp: 30,
+    speed: 1 + Math.random() * 0.5,
+    isAlive: true,
+    state: 'patrol',
+    patrolTarget: new THREE.Vector3(x + (Math.random()-0.5)*20, 0, z + (Math.random()-0.5)*20),
+    attackCooldown: 0,
+    attackInterval: 3,
+  };
+
+  group.userData.isEnemy = true;
+  group.traverse(c => { c.userData.isEnemy = true; });
+
+  enemy.hitFlash = function() {
+    head.material.emissiveIntensity = 0.5;
+    body.material.color.setHex(0xff6666);
+    setTimeout(() => {
+      if (this.isAlive) { head.material.emissiveIntensity = 0.1; body.material.color.setHex(0xcc3333); }
+    }, 100);
+  };
+
+  enemies.push(enemy);
+  return enemy;
+}
+
+function updateEnemies(dt, playerPos) {
+  for (const e of enemies) {
+    if (!e.isAlive) continue;
+    const dist = e.mesh.position.distanceTo(playerPos);
+
+    if (dist < 15) {
+      e.state = 'chase';
+      const dir = new THREE.Vector3().subVectors(playerPos, e.mesh.position).normalize();
+      e.mesh.position.x += dir.x * e.speed * dt;
+      e.mesh.position.z += dir.z * e.speed * dt;
+      e.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+
+      if (dist < 8) {
+        e.attackCooldown -= dt;
+        if (e.attackCooldown <= 0) {
+          e.attackCooldown = e.attackInterval;
+          const dmg = 5 + Math.random() * 10;
+          takeDamage(dmg);
+        }
+      }
+    } else {
+      e.state = 'patrol';
+      const dir = new THREE.Vector3().subVectors(e.patrolTarget, e.mesh.position);
+      if (dir.length() < 2) {
+        e.patrolTarget.set(playerPos.x + (Math.random()-0.5)*30, 0, playerPos.z + (Math.random()-0.5)*30);
+      }
+      dir.normalize();
+      e.mesh.position.x += dir.x * e.speed * 0.3 * dt;
+      e.mesh.position.z += dir.z * e.speed * 0.3 * dt;
+      e.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+    }
+    e.mesh.position.y = 0;
+  }
+}
+
+// ======== 搜刮系统（增强面板版）=======
+const lootContainers = [];
+const LOOT_TABLE = [
+  { name: '医疗包', type: 'heal', rarity: 2, healAmount: 40 },
+  { name: '急救箱', type: 'heal', rarity: 3, healAmount: 80 },
+  { name: '绷带', type: 'heal', rarity: 1, healAmount: 15 },
+  { name: '弹药箱', type: 'ammo', rarity: 1 },
+  { name: '护甲片', type: 'armor', rarity: 2, armorAmount: 20 },
+  { name: '防弹衣', type: 'armor', rarity: 3, armorAmount: 50 },
+  { name: '能量饮料', type: 'other', rarity: 2 },
+  { name: '金条', type: 'valuable', rarity: 4 },
+  { name: '钻石', type: 'valuable', rarity: 5 },
+  { name: '古董花瓶', type: 'valuable', rarity: 3 },
+  { name: '电路板', type: 'other', rarity: 2 },
+  { name: '瞄准镜', type: 'attachment', rarity: 3 },
+  { name: '消音器', type: 'attachment', rarity: 2 },
+  { name: '珠宝盒', type: 'valuable', rarity: 4 },
+  { name: '折叠刀', type: 'weapon', rarity: 1 },
+];
+
+let lootOverlayItems = [];
+let activeLootContainer = null;
+
+function createLootContainer(x, z) {
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.5, 0.6),
+    new THREE.MeshStandardMaterial({ color: 0x885522, roughness: 0.8 })
+  );
+  box.position.set(x, 0.25, z);
+  box.castShadow = true; box.receiveShadow = true;
+  scene.add(box);
+
+  const lid = new THREE.Mesh(
+    new THREE.BoxGeometry(0.62, 0.05, 0.62),
+    new THREE.MeshStandardMaterial({ color: 0x996633, roughness: 0.7 })
+  );
+  lid.position.set(x, 0.53, z);
+  scene.add(lid);
+
+  const numItems = 2 + Math.floor(Math.random() * 3);
+  const items = [];
+  for (let i = 0; i < numItems; i++) {
+    const template = LOOT_TABLE[Math.floor(Math.random() * LOOT_TABLE.length)];
+    items.push({ ...template, qty: 1 });
+  }
+
+  lootContainers.push({
+    mesh: box, lid,
+    position: new THREE.Vector3(x, 0, z),
+    items: items,
+    isOpen: false,
+    respawnTime: 30,
+  });
+}
+
+function openLootPanel(pos) {
+  for (const c of lootContainers) {
+    if (!c.isOpen && c.position.distanceTo(pos) < 2) {
+      c.isOpen = true;
+      c.lid.rotation.x = -0.3;
+      lootOverlayItems = c.items;
+      activeLootContainer = c;
+      renderLootPanel();
+      document.getElementById('loot-panel').style.display = 'block';
+      return;
+    }
+  }
+  showToast('没有可搜刮的容器');
+}
+
+function closeLootPanel() {
+  document.getElementById('loot-panel').style.display = 'none';
+  lootOverlayItems = [];
+  activeLootContainer = null;
+}
+window.__closeLootPanel = closeLootPanel;
+
+function takeItem(index) {
+  if (!lootOverlayItems[index]) return;
+  const item = lootOverlayItems[index];
+  addToInventory({ name: item.name, rarity: item.rarity, type: item.type, healAmount: item.healAmount, armorAmount: item.armorAmount, qty: 1 });
+  lootOverlayItems.splice(index, 1);
+  if (lootOverlayItems.length === 0) {
+    showToast('容器已搜刮完');
+    closeLootPanel();
+  } else {
+    renderLootPanel();
+  }
+}
+
+function takeAllItems() {
+  while (lootOverlayItems.length > 0) {
+    takeItem(0);
+  }
+}
+
+function renderLootPanel() {
+  const containerList = document.getElementById('loot-container-list');
+  const actionCol = document.getElementById('loot-action-col');
+  const invList = document.getElementById('loot-inv-list');
+
+  const rarityColors = { 1: '#aaa', 2: '#4caf50', 3: '#2196f3', 4: '#9c27b0', 5: '#ff9800' };
+  const rarityNames = { 1: '普通', 2: '精良', 3: '稀有', 4: '史诗', 5: '传说' };
+
+  containerList.innerHTML = lootOverlayItems.map((item, i) =>
+    `<div class="loot-item"><span><span class="rarity-dot" style="background:${rarityColors[item.rarity]||'#aaa'}"></span>${item.name} <span style="color:#888;font-size:10px">${rarityNames[item.rarity]||''}</span></span></div>`
+  ).join('');
+
+  actionCol.innerHTML = lootOverlayItems.map((_, i) =>
+    `<button class="take-btn" onclick="window.__takeItem(${i})"><<</button>`
+  ).join('');
+
+  invList.innerHTML = playerInventory.map(item =>
+    `<div class="loot-item"><span><span class="rarity-dot" style="background:${rarityColors[item.rarity]||'#aaa'}"></span>${item.name} x${item.qty} <span style="color:#888;font-size:10px">${rarityNames[item.rarity]||''}</span></span></div>`
+  ).join('');
+}
+
+window.__takeItem = takeItem;
+
+// ======== 背包面板 ========
+function openInvPanel() {
+  const rarityColors = { 1: '#aaa', 2: '#4caf50', 3: '#2196f3', 4: '#9c27b0', 5: '#ff9800' };
+  const rarityNames = { 1: '普通', 2: '精良', 3: '稀有', 4: '史诗', 5: '传说' };
+
+  document.getElementById('inv-value').textContent = getInventoryValue();
+  const list = document.getElementById('inv-list');
+  list.innerHTML = playerInventory.map((item, i) => {
+    let useBtn = '';
+    if (item.type === 'heal' && player.hp < player.maxHp) {
+      useBtn = `<button class="use-btn" onclick="window.__useInvItem(${i})">使用</button>`;
+    } else if (item.type === 'armor') {
+      useBtn = `<button class="use-btn" onclick="window.__useInvItem(${i})">使用</button>`;
+    } else if (item.type === 'ammo') {
+      useBtn = `<button class="use-btn" onclick="window.__useInvItem(${i})">补充</button>`;
+    }
+    return `<div class="inv-item"><span class="name"><span class="rarity-dot" style="background:${rarityColors[item.rarity]||'#aaa'};width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px"></span>${item.name}</span><span class="qty">x${item.qty}</span>${useBtn}</div>`;
+  }).join('');
+  document.getElementById('inv-panel').style.display = 'block';
+}
+
+function closeInvPanel() {
+  document.getElementById('inv-panel').style.display = 'none';
+}
+window.__closeInvPanel = closeInvPanel;
+
+window.__useInvItem = function(index) {
+  const item = playerInventory[index];
+  if (!item) return;
+  if (item.type === 'heal') {
+    if (player.hp >= player.maxHp) { showToast('生命值已满'); return; }
+    const heal = item.healAmount || 40;
+    player.hp = Math.min(player.maxHp, player.hp + heal);
+    removeFromInventory(item.name, 1);
+    showToast(`使用${item.name} +${heal}HP`);
+  } else if (item.type === 'armor') {
+    const armorVal = item.armorAmount || 20;
+    player.armor = Math.min(100, player.armor + armorVal);
+    removeFromInventory(item.name, 1);
+    showToast(`使用${item.name} +${armorVal}护甲`);
+  } else if (item.type === 'ammo') {
+    const w = weapons[currentWeaponIdx];
+    const gave = Math.min(w.reserve - currentReserve, 30);
+    if (gave <= 0) { showToast('弹药已满'); return; }
+    currentReserve += gave;
+    removeFromInventory(item.name, 1);
+    showToast(`补充${gave}发弹药`);
+  }
+  openInvPanel();
+  updateHUD();
+};
+
+// ======== 受伤/治疗 ========
+function takeDamage(amount) {
+  if (!player.isAlive) return false;
+  if (player.armor > 0) {
+    const armorDmg = Math.min(player.armor, amount * 0.6);
+    player.armor -= armorDmg;
+    player.hp -= (amount - armorDmg);
+  } else {
+    player.hp -= amount;
+  }
+  showDamageOverlay();
+  updateHUD();
+  if (player.hp <= 0) {
+    player.hp = 0;
+    player.isAlive = false;
+    showDeathScreen();
+    return true;
+  }
+  return false;
+}
+
+// ======== 撤离系统 ========
+const extractionPoints = [];
+function createExtractionPoint(x, z) {
+  const pole = new THREE.Mesh(
+    new THREE.BoxGeometry(0.1, 5, 0.1),
+    new THREE.MeshStandardMaterial({ color: 0x44ff88, emissive: 0x44ff88, emissiveIntensity: 0.2 })
+  );
+  pole.position.set(x, 2.5, z);
+  scene.add(pole);
+  const pole2 = pole.clone(); pole2.position.set(x + 2, 2.5, z); scene.add(pole2);
+  const pole3 = pole.clone(); pole3.position.set(x, 2.5, z + 2); scene.add(pole3);
+  const pole4 = pole.clone(); pole4.position.set(x + 2, 2.5, z + 2); scene.add(pole4);
+
+  extractionPoints.push({
+    position: new THREE.Vector3(x + 1, 0, z + 1),
+    active: true,
+  });
+}
+
+let isExtracting = false;
+let extractTimer = 0;
+const EXTRACT_TIME = 10;
+let raidStartTime = 0;
+
+// ======== 撤离统计 ========
+function showExtractStats(success) {
+  const elapsed = Math.floor(1800 - raidTime);
+  const minutes = Math.floor(elapsed / 60);
+  const seconds = elapsed % 60;
+  const value = getInventoryValue();
+  const panel = document.getElementById('extract-stats');
+  panel.style.display = 'block';
+  const title = success ? '撤离成功！' : '你已阵亡';
+  const titleColor = success ? '#4caf50' : '#ff4444';
+  panel.innerHTML = `
+    <h2 style="color:${titleColor}">${title}</h2>
+    <div class="stat-row"><span class="label">存活时间</span><span class="value">${minutes}分${seconds}秒</span></div>
+    <div class="stat-row"><span class="label">击杀数</span><span class="value">${player.kills}</span></div>
+    <div class="stat-row"><span class="label">装备价值</span><span class="value">${value}</span></div>
+    <button onclick="window.__respawn()">重新进入</button>
+  `;
+}
+
+// ======== UI ========
+function showHUD() { document.getElementById('hud').classList.remove('hidden'); }
+function updateHUD() {
+  document.getElementById('hp').textContent = Math.round(player.hp);
+  document.getElementById('armor').textContent = Math.round(player.armor);
+  document.getElementById('kills').textContent = player.kills;
+  const w = weapons[currentWeaponIdx];
+  document.getElementById('weapon-name').textContent = w.name;
+  document.getElementById('weapon-ammo').textContent = currentAmmo;
+  document.getElementById('weapon-reserve').textContent = currentReserve;
+}
+function showToast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+function showInteractHint(msg) {
+  const e = document.getElementById('interact-hint');
+  e.innerHTML = msg; e.classList.remove('hidden');
+}
+function hideInteractHint() { document.getElementById('interact-hint').classList.add('hidden'); }
+function showExtractButton() { document.getElementById('extract-btn').classList.remove('hidden'); }
+function hideExtractButton() { document.getElementById('extract-btn').classList.add('hidden'); }
+function showExtractCountdown(t) {
+  document.getElementById('extract-countdown').textContent = t;
+  document.getElementById('extract-countdown').classList.remove('hidden');
+}
+function hideExtractCountdown() { document.getElementById('extract-countdown').classList.add('hidden'); }
+let damageOverlayTimer = 0;
+function showDamageOverlay() {
+  const d = document.createElement('div'); d.className = 'damage-overlay';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 300);
+}
+
+let deathScreenShown = false;
+function showDeathScreen() {
+  if (deathScreenShown) return;
+  deathScreenShown = true;
+  showExtractStats(false);
+}
+
+// ======== 小地图 ========
+const minimapCtx = document.getElementById('minimap').getContext('2d');
+const minimapSize = 150;
+const minimapScale = 1.5;
+
+function updateMinimap() {
+  const ctx = minimapCtx;
+  ctx.fillStyle = 'rgba(0,0,0,0.85)';
+  ctx.fillRect(0, 0, minimapSize, minimapSize);
+
+  const cx = minimapSize / 2;
+  const cy = minimapSize / 2;
+
+  // 绘制建筑（棕色点）
+  ctx.fillStyle = '#6a5a4a';
+  const buildingPositions = [
+    [-15, -15], [-36, 34], [38, 36], [15, 15], [-35, 18],
+    [-34, -34], [36, -32], [-46, 8], [6, -48],
+    [-8, -8], [8, -8], [-8, 8], [8, 8],
+    [-25, -25], [25, -25], [-25, 25],
+    [0, -20], [20, 0], [0, 20], [-20, 0],
+    [-12, -30], [12, -30], [-30, -12], [30, 12],
+    [45, 0], [-45, 0], [0, 45], [0, -45],
+  ];
+  buildingPositions.forEach(([bx, bz]) => {
+    const dx = (bx - player.pos.x) * minimapScale;
+    const dz = (bz - player.pos.z) * minimapScale;
+    if (Math.abs(dx) < cx && Math.abs(dz) < cy) {
+      ctx.fillRect(cx + dx - 2, cy + dz - 2, 4, 4);
+    }
+  });
+
+  // 绘制敌人（红色点）
+  enemies.forEach(e => {
+    if (!e.isAlive) return;
+    const dx = (e.mesh.position.x - player.pos.x) * minimapScale;
+    const dz = (e.mesh.position.z - player.pos.z) * minimapScale;
+    if (Math.abs(dx) < cx && Math.abs(dz) < cy) {
+      ctx.fillStyle = '#ff4444';
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy + dz, 3, 0, PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // 绘制撤离点（绿色点）
+  extractionPoints.forEach(ep => {
+    const dx = (ep.position.x - player.pos.x) * minimapScale;
+    const dz = (ep.position.z - player.pos.z) * minimapScale;
+    if (Math.abs(dx) < cx && Math.abs(dz) < cy) {
+      ctx.fillStyle = '#4caf50';
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy + dz, 3, 0, PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // 绘制玩家（白色点，中心）
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3, 0, PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#00f0ff';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+// ======== 自动连射 ========
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (e.button === 0 && isLocked) {
+    autoFire = !autoFire;
+    if (autoFire) shoot();
+  }
+});
+document.addEventListener('mousedown', (e) => {
+  if (e.button === 2) autoFire = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') autoFire = false;
+});
+
+// ======== 初始化场景物体 ========
+[[-14, -14], [-8, -18], [-20, -12], [14, 18], [16, 12], [-34, -32], [38, -30], [-38, 36], [40, 38], [-48, 10], [8, -50]].forEach(([x,z]) => createLootContainer(x, z));
+
+createExtractionPoint(45, 0);
+createExtractionPoint(-45, 0);
+createExtractionPoint(0, 45);
+
+spawnEnemy(10, 10);
+spawnEnemy(-10, -10);
+spawnEnemy(20, 0);
+spawnEnemy(0, -20);
+spawnEnemy(-20, 20);
+spawnEnemy(30, 30);
+spawnEnemy(-30, -30);
+spawnEnemy(50, 0);
+
+// ======== 主循环 ========
+let raidTime = 1800;
+let gameActive = false;
+let nearbyLoot = null;
+let nearbyExtract = null;
+
+showHUD();
+gameActive = true;
+updateHUD();
+
+const clock = new THREE.Clock();
+
+function update(dt) {
+  if (dt > 0.05) dt = 0.05;
+
+  // 倒计时
+  if (gameActive) {
+    raidTime -= dt;
+    if (raidTime <= 0) {
+      raidTime = 0;
+      gameActive = false;
+      showToast('时间到！你迷失在废土中...');
+      player.isAlive = false;
+      showDeathScreen();
+    }
+    document.getElementById('raid-time').textContent = Math.floor(raidTime/60)+':'+String(Math.floor(raidTime%60)).padStart(2,'0');
+  }
+  if (!player.isAlive) return;
+
+  // 武器冷却
+  fireTimer = Math.max(0, fireTimer - dt);
+  if (reloading) {
+    reloadTimer -= dt;
+    if (reloadTimer <= 0) {
+      reloading = false;
+      const w = weapons[currentWeaponIdx];
+      const need = w.ammo - currentAmmo;
+      const give = Math.min(need, currentReserve);
+      currentAmmo += give;
+      currentReserve -= give;
+      updateHUD();
+    }
+  }
+
+  // 自动连射
+  if (autoFire && isLocked) {
+    shoot();
+  }
+
+  // 体力
+  updateStamina(dt);
+
+  // 移动
+  let mx = 0, mz = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) mz += 1;
+  if (keys['KeyS'] || keys['ArrowDown']) mz -= 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx += 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx -= 1;
+  if (mx !== 0 || mz !== 0) { const l = Math.sqrt(mx*mx+mz*mz); mx/=l; mz/=l; }
+
+  player.isSprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && stamina > 0;
+  const speed = player.isSprinting ? SPRINT_SPEED : MOVE_SPEED;
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)).normalize();
+  const rgt = new THREE.Vector3(fwd.z, 0, -fwd.x);
+  const move = new THREE.Vector3().addScaledVector(rgt, mx*speed*dt).addScaledVector(fwd, mz*speed*dt);
+
+  player.pos.x += move.x; resolveCollision(player.pos, PLAYER_RADIUS);
+  player.pos.z += move.z; resolveCollision(player.pos, PLAYER_RADIUS);
+
+  // 跳跃
+  if (keys['Space'] && player.grounded) { player.vel.y = JUMP_SPEED; player.grounded = false; }
+
+  // 重力
+  player.vel.y += GRAVITY * dt;
+  player.pos.y += player.vel.y * dt;
+
+  // 垂直碰撞
+  player.grounded = false;
+  for (let i = 0; i < colliders.length; i++) {
+    const c = colliders[i];
+    if (player.pos.x + PLAYER_RADIUS > c.minX && player.pos.x - PLAYER_RADIUS < c.maxX &&
+        player.pos.z + PLAYER_RADIUS > c.minZ && player.pos.z - PLAYER_RADIUS < c.maxZ) {
+      if (player.vel.y <= 0 && player.pos.y >= c.maxY - 0.05 && player.pos.y <= c.maxY + 0.3) {
+        player.pos.y = c.maxY; player.vel.y = 0; player.grounded = true; break;
+      }
+      if (player.vel.y > 0 && player.pos.y + PLAYER_HEIGHT > c.minY && player.pos.y < c.minY) {
+        player.pos.y = c.minY - PLAYER_HEIGHT; player.vel.y = 0; break;
+      }
+    }
+  }
+  if (player.pos.y <= 0) { player.pos.y = 0; player.vel.y = 0; player.grounded = true; }
+
+  // 相机
+  camera.position.copy(player.pos);
+  camera.position.y += PLAYER_HEIGHT * 0.85;
+  const euler = new THREE.Euler(player.pitch, player.yaw, 0, 'YXZ');
+  camera.quaternion.setFromEuler(euler);
+
+  // E键交互
+  if (keys['KeyE'] && !keys._eHandled) {
+    keys._eHandled = true;
+    if (isExtracting && nearbyExtract) { /* already extracting */ }
+    else if (nearbyLoot) {
+      openLootPanel(nearbyLoot);
+    } else if (nearbyExtract && !isExtracting) {
+      isExtracting = true; extractTimer = EXTRACT_TIME;
+      showToast('撤离中... 请待在撤离区');
+    }
+  }
+  if (!keys['KeyE']) keys._eHandled = false;
+
+  // 武器切换
+  if (keys['Digit1']) { currentWeaponIdx = 0; currentAmmo = weapons[0].ammo; currentReserve = weapons[0].reserve; reloading = false; autoFire = false; buildGunModel(weapons[0].type); updateHUD(); }
+  if (keys['Digit2']) { currentWeaponIdx = 1; currentAmmo = weapons[1].ammo; currentReserve = weapons[1].reserve; reloading = false; autoFire = false; buildGunModel(weapons[1].type); updateHUD(); }
+  if (keys['Digit3']) { currentWeaponIdx = 2; currentAmmo = weapons[2].ammo; currentReserve = weapons[2].reserve; reloading = false; autoFire = false; buildGunModel(weapons[2].type); updateHUD(); }
+  if (keys['KeyR'] && !keys._rHandled) { keys._rHandled = true; reloadWeapon(); }
+  if (!keys['KeyR']) keys._rHandled = false;
+  if (keys['KeyF'] && !keys._fHandled) {
+    keys._fHandled = true;
+    const medItem = playerInventory.find(i => i.type === 'heal');
+    if (medItem && player.hp < player.maxHp) {
+      const heal = medItem.healAmount || 40;
+      player.hp = Math.min(player.maxHp, player.hp + heal);
+      removeFromInventory(medItem.name, 1);
+      showToast(`使用${medItem.name} +${heal}HP`);
+    } else if (player.hp >= player.maxHp) {
+      showToast('生命值已满');
+    } else {
+      showToast('背包中没有医疗物品');
+    }
+  }
+  if (!keys['KeyF']) keys._fHandled = false;
+
+  // 背包面板
+  if (keys['KeyB'] && !keys._bHandled) {
+    keys._bHandled = true;
+    if (document.getElementById('inv-panel').style.display === 'block') {
+      closeInvPanel();
+    } else if (document.getElementById('loot-panel').style.display === 'block') {
+      // don't open while looting
+    } else {
+      openInvPanel();
+    }
+  }
+  if (!keys['KeyB']) keys._bHandled = false;
+
+  // 检测附近交互
+  nearbyLoot = null; nearbyExtract = null;
+  for (const c of lootContainers) {
+    if (!c.isOpen && c.position.distanceTo(player.pos) < 3) { nearbyLoot = c.position; break; }
+  }
+  for (const e of extractionPoints) {
+    if (e.active && e.position.distanceTo(player.pos) < 5) { nearbyExtract = e.position; break; }
+  }
+
+  if (document.getElementById('loot-panel').style.display !== 'block' && document.getElementById('inv-panel').style.display !== 'block') {
+    if (nearbyLoot) showInteractHint('按 <b>E</b> 搜刮');
+    else if (nearbyExtract) { showInteractHint('按 <b>E</b> 撤离'); showExtractButton(); }
+    else { hideInteractHint(); hideExtractButton(); }
+  }
+
+  // 撤离
+  if (isExtracting) {
+    extractTimer -= dt;
+    const left = Math.ceil(extractTimer);
+    showExtractCountdown(left);
+    let inZone = false;
+    for (const e of extractionPoints) {
+      if (e.active && e.position.distanceTo(player.pos) < 5) { inZone = true; break; }
+    }
+    if (!inZone) { isExtracting = false; hideExtractCountdown(); showToast('离开撤离区，撤离取消'); }
+    else if (extractTimer <= 0) {
+      isExtracting = false; hideExtractCountdown();
+      gameActive = false;
+      showExtractStats(true);
+    }
+  }
+
+  // 敌人
+  updateEnemies(dt, player.pos);
+
+  // 区域检测
+  const dist = Math.sqrt(player.pos.x*player.pos.x + player.pos.z*player.pos.z);
+  let zone = '低爆区';
+  if (dist > 30) zone = '中爆区';
+  if (dist > 60) zone = '高爆区';
+  document.getElementById('raid-zone').textContent = zone;
+  document.getElementById('raid-players').textContent = 1 + enemies.filter(e => e.isAlive).length;
+
+  // 小地图
+  updateMinimap();
+
+  updateHUD();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  update(clock.getDelta());
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// 重生
+window.__respawn = function() {
+  deathScreenShown = false;
+  player.pos.set(0, 1, 10);
+  player.vel.set(0, 0, 0);
+  player.hp = 100; player.armor = 0;
+  player.isAlive = true; player.grounded = false;
+  gameActive = true; raidTime = 1800;
+  isExtracting = false; hideExtractCountdown();
+  playerInventory.length = 0;
+  document.getElementById('extract-stats').style.display = 'none';
+  document.getElementById('inv-panel').style.display = 'none';
+  document.getElementById('loot-panel').style.display = 'none';
+  document.querySelector('.death-screen')?.remove();
+  // 重置所有容器
+  lootContainers.forEach(c => { c.isOpen = false; c.lid.rotation.x = 0; });
+  updateHUD();
+};
+
+console.log('[游戏] 废土突围加载完成');
+console.log('[游戏] WASD移动 | Shift冲刺 | 空格跳跃 | 鼠标左键自动连射 | E交互/B背包');
+console.log('[游戏] 123切枪 | R换弹 | F使用医疗包 | 包含碰撞检测，可进出建筑');
+</script>
+</body>
+</html>
